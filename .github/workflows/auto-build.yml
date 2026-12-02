@@ -1,0 +1,33 @@
+name: 🛠️ 自动构建 (Auto Build)
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 🧩 构建主插件 (Build Plugin)
+    runs-on: windows-2025-vs2026
+    steps:
+      - name: 检出代码 (Checkout)
+        uses: actions/checkout@v7
+
+      - name: 配置 MSBuild (Set Up MSBuild)
+        uses: microsoft/setup-msbuild@v3
+
+      - name: 构建 x64 发布版插件 (Build x64 Release Plugin)
+        run: >
+          msbuild FufuLauncher.UnlockerIsland/FufuLauncher.UnlockerIsland.vcxproj
+          -m -p:Configuration=Release -p:Platform=x64
+          "-p:OutDir=$env:GITHUB_WORKSPACE/artifacts/"
+
+      - name: 上传插件 DLL (Upload Plugin DLL)
+        uses: actions/upload-artifact@v7
+        with:
+          path: artifacts/FufuLauncher.UnlockerIsland.dll
+          archive: false
+          if-no-files-found: error

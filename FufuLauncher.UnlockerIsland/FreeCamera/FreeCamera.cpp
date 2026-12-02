@@ -48,6 +48,29 @@ namespace FreeCamera
             return CallNextHookEx(g_KbHook, nCode, wParam, lParam);
         }
 
+        DWORD WINAPI KeyboardHookThread(LPVOID)
+        {
+            g_KbHook = SetWindowsHookExA(
+                WH_KEYBOARD_LL, KbProc, GetModuleHandleA(nullptr), 0);
+            if (!g_KbHook)
+            {
+                std::cerr << "   -> [ERR] Free-camera keyboard hook registration failed: "
+                    << GetLastError() << std::endl;
+                return 1;
+            }
+            std::cout << "   -> Free-camera keyboard hook registered." << std::endl;
+
+            MSG msg;
+            while (GetMessageW(&msg, nullptr, 0, 0) > 0)
+            {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            UnhookWindowsHookEx(g_KbHook);
+            g_KbHook = nullptr;
+            return 0;
+        }
+
         LRESULT CALLBACK WndProcHook(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         {
             if (g_Active.load(std::memory_order_relaxed) &&
@@ -283,8 +306,9 @@ namespace FreeCamera
             return;
         }
 
-        g_KbHook = SetWindowsHookExA(
-            WH_KEYBOARD_LL, KbProc, GetModuleHandleA(nullptr), 0);
+        HANDLE hookThread = CreateThread(nullptr, 0, KeyboardHookThread, nullptr, 0, nullptr);
+        if (hookThread) CloseHandle(hookThread);
+        else std::cerr << "   -> [ERR] Could not start free-camera keyboard hook thread." << std::endl;
         g_Ready.store(true, std::memory_order_relaxed);
         std::cout << "   -> FreeCamera ready." << std::endl;
 
