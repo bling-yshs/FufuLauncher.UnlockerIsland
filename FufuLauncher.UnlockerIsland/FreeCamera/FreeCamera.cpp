@@ -137,6 +137,8 @@ namespace FreeCamera
             g_Active.store(active, std::memory_order_relaxed);
             if (active)
             {
+                g_KbHook = SetWindowsHookExA(
+                    WH_KEYBOARD_LL, KbProc, GetModuleHandleA(nullptr), 0);
                 g_Locked.store(false, std::memory_order_relaxed);
                 g_NeedsInitialPosition.store(true, std::memory_order_relaxed);
                 InterlockedExchange(&g_MouseDX, 0);
@@ -145,6 +147,11 @@ namespace FreeCamera
             }
             else
             {
+                if (g_KbHook)
+                {
+                    UnhookWindowsHookEx(g_KbHook);
+                    g_KbHook = nullptr;
+                }
                 g_Locked.store(false, std::memory_order_relaxed);
                 g_NeedsInitialPosition.store(false, std::memory_order_relaxed);
                 ShowCursor(TRUE);
@@ -283,8 +290,6 @@ namespace FreeCamera
             return;
         }
 
-        g_KbHook = SetWindowsHookExA(
-            WH_KEYBOARD_LL, KbProc, GetModuleHandleA(nullptr), 0);
         g_Ready.store(true, std::memory_order_relaxed);
         std::cout << "   -> FreeCamera ready." << std::endl;
 
